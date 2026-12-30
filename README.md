@@ -2,6 +2,10 @@
 
 Laboratorio personal de ciberseguridad enfocado en simular tareas de un analista SOC.
 
+## [DevSecOps · API de alertas SOC](devsecops/)
+
+Pipeline de GitHub Actions con cinco pruebas HTTP, Docker y Trivy. Los hallazgos de severidad alta o crítica bloquean el despliegue temporal.
+
 ## Objetivo
 
 Desarrollar herramientas en Python para:
