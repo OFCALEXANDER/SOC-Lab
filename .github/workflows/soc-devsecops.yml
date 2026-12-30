@@ -1,0 +1,35 @@
+name: SOC API DevSecOps
+on:
+  push:
+    paths: ['devsecops/**', '.github/workflows/soc-devsecops.yml']
+  pull_request:
+    paths: ['devsecops/**', '.github/workflows/soc-devsecops.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: HTTP contract
+        run: python3 -m unittest discover -s devsecops -v
+      - name: Build non-root image
+        run: docker build -t soc-api:ci devsecops
+      - name: Scan image and enforce severity policy
+        run: |
+          docker save soc-api:ci -o "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" \
+            aquasec/trivy:0.70.0 image --input /image.tar \
+            --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress
+      - name: Deploy temporarily and verify readiness
+        run: |
+          docker run -d --name soc-api --read-only --cap-drop ALL \
+            --security-opt no-new-privileges -p 127.0.0.1:8080:8080 soc-api:ci
+          trap 'docker rm -f soc-api' EXIT
+          curl --fail --retry 5 --retry-connrefused http://127.0.0.1:8080/health
